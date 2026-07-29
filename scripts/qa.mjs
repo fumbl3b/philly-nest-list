@@ -44,6 +44,22 @@ try {
   }).waitFor();
 
   assert.equal(await page.locator(".apartment-card").count(), 17);
+  await page.locator(".card-image img").evaluateAll((images) =>
+    Promise.all(
+      images.map(
+        (image) =>
+          new Promise((resolve) => {
+            if (image.complete) {
+              resolve();
+              return;
+            }
+            image.addEventListener("load", resolve, { once: true });
+            image.addEventListener("error", resolve, { once: true });
+            image.loading = "eager";
+          })
+      )
+    )
+  );
   await page.screenshot({
     path: "/tmp/philly-nest-desktop.png",
     fullPage: true,
@@ -55,6 +71,7 @@ try {
         .filter((image) => image.naturalWidth === 0)
         .map((image) => image.getAttribute("src"))
   );
+  assert.deepEqual(brokenImages, []);
   console.log("BROKEN_IMAGES", JSON.stringify(brokenImages));
 
   await page.locator("#neighborhood").selectOption("Midtown Village");
