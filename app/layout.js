@@ -1,0 +1,14 @@
+import "./globals.css";
+
+export const metadata = {
+  title: "Philly Nest List",
+  description: "A private, collaborative shortlist of Philadelphia apartments.",
+};
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
