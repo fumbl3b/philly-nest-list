@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { apartmentIds, apartments } from "@/lib/apartments";
 import { isAuthenticated } from "@/lib/auth";
 
-export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 const keyPrefix = () =>
