@@ -16,9 +16,11 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 const consoleErrors = [];
+const pageErrors = [];
 page.on("console", (message) => {
   if (message.type() === "error") consoleErrors.push(message.text());
 });
+page.on("pageerror", (error) => pageErrors.push(error.message));
 
 try {
   await page.goto(baseUrl, {
@@ -40,10 +42,10 @@ try {
   await page.getByLabel("Shared password").fill(password);
   await page.getByRole("button", { name: "Open the shortlist" }).click();
   await page.getByRole("heading", {
-    name: "Philadelphia rentals, ranked for real life.",
+    name: "Philadelphia-area rentals, ranked for real life.",
   }).waitFor();
 
-  assert.equal(await page.locator(".apartment-card").count(), 25);
+  assert.equal(await page.locator(".apartment-card").count(), 34);
   await page.locator(".card-image img").evaluateAll((images) =>
     Promise.all(
       images.map(
@@ -77,14 +79,56 @@ try {
   await page.locator("#neighborhood").selectOption("Midtown Village");
   assert.equal(await page.locator(".apartment-card").count(), 1);
   await page.getByRole("button", { name: "Clear filters" }).click();
-  assert.equal(await page.locator(".apartment-card").count(), 25);
+  assert.equal(await page.locator(".apartment-card").count(), 34);
+
+  await page.locator("#neighborhood").selectOption("Germantown");
+  assert.equal(await page.locator(".apartment-card").count(), 3);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+
+  await page.locator("#neighborhood").selectOption("West Chester / Exton");
+  assert.equal(await page.locator(".apartment-card").count(), 3);
+  await page.getByTitle("Map view").click();
+  await page.locator(".leaflet-marker-icon").first().waitFor();
+  await page.locator(".leaflet-tile-loaded").first().waitFor({
+    timeout: 15_000,
+  });
+  await page.waitForTimeout(800);
+  assert.equal(await page.locator(".leaflet-marker-icon").count(), 3);
+  await page.screenshot({
+    path: "/tmp/philly-nest-west-chester-map.png",
+    fullPage: false,
+  });
+  await page.getByTitle("Grid view").click();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+
+  await page.locator("#neighborhood").selectOption("South Philadelphia");
+  assert.equal(await page.locator(".apartment-card").count(), 3);
+  await page.getByRole("button", { name: "Clear filters" }).click();
 
   await page.locator("#property-type").selectOption("House / townhouse");
-  assert.equal(await page.locator(".apartment-card").count(), 4);
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await page.getByRole("button", { name: "2+ bed" }).click();
   assert.equal(await page.locator(".apartment-card").count(), 5);
   await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByRole("button", { name: "2+ bed" }).click();
+  assert.equal(await page.locator(".apartment-card").count(), 10);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+
+  await page
+    .locator(".apartment-card")
+    .filter({ hasText: "1633 S 6th St #2" })
+    .getByRole("button", { name: "View details" })
+    .click();
+  await page.locator(".gallery-nav").waitFor();
+  const firstPhoto = await page.locator(".drawer-image img").getAttribute("src");
+  await page.getByRole("button", { name: "Next photo" }).click();
+  const secondPhoto = await page
+    .locator(".drawer-image img")
+    .getAttribute("src");
+  assert.notEqual(firstPhoto, secondPhoto);
+  await page.screenshot({
+    path: "/tmp/philly-nest-gallery.png",
+    fullPage: false,
+  });
+  await page.getByRole("button", { name: "Close details" }).click();
 
   await page
     .locator(".apartment-card")
@@ -102,7 +146,7 @@ try {
   await page.getByText("Voted for Glassworks").waitFor();
   await page.getByRole("button", { name: "Voted cool" }).click();
   await page.getByText("Vote removed").waitFor();
-  await page.locator(".detail-drawer .floating").click();
+  await page.getByRole("button", { name: "Close details" }).click();
 
   await page.getByTitle("Map view").click();
   await page.locator(".apartment-map").waitFor();
@@ -110,13 +154,13 @@ try {
   await page.locator(".leaflet-tile-loaded").first().waitFor({
     timeout: 15_000,
   });
-  assert.equal(await page.locator(".leaflet-marker-icon").count(), 25);
+  assert.equal(await page.locator(".leaflet-marker-icon").count(), 34);
   await page
-    .locator('.leaflet-marker-icon[title^="One City"]')
+    .locator('.leaflet-marker-icon[title^="Ashbridge Exton"]')
     .click();
   await page
     .locator(".map-property-panel")
-    .getByRole("heading", { name: "One City" })
+    .getByRole("heading", { name: "Ashbridge Exton" })
     .waitFor();
   await page.locator(".apartment-map-shell").scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -129,14 +173,14 @@ try {
     .click();
   await page
     .locator(".detail-drawer")
-    .getByRole("heading", { name: "One City" })
+    .getByRole("heading", { name: "Ashbridge Exton" })
     .waitFor();
-  await page.locator(".detail-drawer .floating").click();
+  await page.getByRole("button", { name: "Close details" }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("heading", {
-    name: "Philadelphia rentals, ranked for real life.",
+    name: "Philadelphia-area rentals, ranked for real life.",
   }).waitFor();
   await page.screenshot({
     path: "/tmp/philly-nest-mobile.png",
@@ -151,14 +195,15 @@ try {
   await page.locator(".filter-panel .panel-heading .icon-button").click();
   await page.getByTitle("Map view").click();
   await page.locator(".leaflet-marker-icon").first().waitFor();
-  assert.equal(await page.locator(".leaflet-marker-icon").count(), 25);
+  assert.equal(await page.locator(".leaflet-marker-icon").count(), 34);
   await page.locator(".apartment-map-shell").scrollIntoViewIfNeeded();
   await page.screenshot({
     path: "/tmp/philly-nest-map-mobile.png",
     fullPage: false,
   });
 
-  console.log("QA_OK", JSON.stringify({ consoleErrors }));
+  assert.deepEqual(pageErrors, []);
+  console.log("QA_OK", JSON.stringify({ consoleErrors, pageErrors }));
 } finally {
   await browser.close();
 }

@@ -6,6 +6,7 @@ import {
   Building2,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CircleDollarSign,
   ExternalLink,
@@ -18,6 +19,7 @@ import {
   LogOut,
   Map as MapIcon,
   MapPin,
+  Images,
   Search,
   Share2,
   SlidersHorizontal,
@@ -61,6 +63,11 @@ function currency(value) {
 
 function squareFeet(value) {
   return value ? `${value} sq ft` : "Size not listed";
+}
+
+function listingImages(apartment) {
+  if (!apartment) return [];
+  return apartment.images?.length ? apartment.images : [apartment.image];
 }
 
 function getClientId() {
@@ -109,8 +116,8 @@ function LoginScreen({ onAuthenticated }) {
           <span className="eyebrow">Private rental shortlist</span>
           <h1>A better way to pick the next place.</h1>
           <p>
-            Enter the shared password to browse, rank, and vote on Philadelphia
-            rentals.
+            Enter the shared password to browse, rank, and vote on
+            Philadelphia-area rentals.
           </p>
         </div>
         <form className="login-form" onSubmit={submit}>
@@ -186,6 +193,8 @@ function ApartmentCard({
   onVote,
   onOpen,
 }) {
+  const images = listingImages(apartment);
+
   return (
     <article className="apartment-card">
       <button className="card-image" onClick={onOpen}>
@@ -197,6 +206,11 @@ function ApartmentCard({
           }}
         />
         <span className="rank-badge">#{rank}</span>
+        {images.length > 1 && (
+          <span className="photo-count">
+            <Images size={13} /> {images.length}
+          </span>
+        )}
         <span className="image-credit">{apartment.imageCredit}</span>
       </button>
       <div className="card-body">
@@ -310,7 +324,10 @@ function ApartmentMap({
 
     return () => {
       cancelled = true;
-      if (mapRef.current) mapRef.current.remove();
+      if (mapRef.current) {
+        mapRef.current.stop();
+        mapRef.current.remove();
+      }
       mapRef.current = null;
       leafletRef.current = null;
       markerLayerRef.current = null;
@@ -363,7 +380,7 @@ function ApartmentMap({
         ref={containerRef}
         className="apartment-map"
         role="region"
-        aria-label={`Map showing ${items.length} Philadelphia rentals`}
+        aria-label={`Map showing ${items.length} Philadelphia-area rentals`}
       />
       {!ready && (
         <div className="map-loading">
@@ -559,7 +576,16 @@ function FilterPanel({ filters, setFilters, neighborhoods, onClose }) {
 }
 
 function DetailDrawer({ apartment, vote, onClose, onVote, voting, hasVoted }) {
+  const [imageIndex, setImageIndex] = useState(0);
+
+  useEffect(() => {
+    setImageIndex(0);
+  }, [apartment?.id]);
+
   if (!apartment) return null;
+
+  const images = listingImages(apartment);
+  const activeImage = images[imageIndex] || images[0];
   const scoreRows = [
     ["Value", apartment.value],
     ["Walkability", apartment.walk],
@@ -568,6 +594,12 @@ function DetailDrawer({ apartment, vote, onClose, onVote, voting, hasVoted }) {
     ["Space", apartment.space],
   ];
 
+  function stepImage(direction) {
+    setImageIndex(
+      (current) => (current + direction + images.length) % images.length
+    );
+  }
+
   return (
     <div className="drawer-backdrop" onMouseDown={onClose}>
       <aside
@@ -575,10 +607,38 @@ function DetailDrawer({ apartment, vote, onClose, onVote, voting, hasVoted }) {
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="drawer-image">
-          <img src={apartment.image} alt={`${apartment.name} property`} />
-          <button className="icon-button floating" onClick={onClose}>
+          <img src={activeImage} alt={`${apartment.name} property`} />
+          <button
+            className="icon-button floating"
+            onClick={onClose}
+            title="Close details"
+            aria-label="Close details"
+          >
             <X size={20} />
           </button>
+          {images.length > 1 && (
+            <div className="gallery-nav" aria-label="Property photos">
+              <button
+                type="button"
+                onClick={() => stepImage(-1)}
+                title="Previous photo"
+                aria-label="Previous photo"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <span>
+                {imageIndex + 1} / {images.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => stepImage(1)}
+                title="Next photo"
+                aria-label="Next photo"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          )}
           <span className="image-credit">{apartment.imageCredit}</span>
         </div>
         <div className="drawer-content">
@@ -878,7 +938,7 @@ export default function ApartmentBoard() {
   async function share() {
     const shareData = {
       title: "Philly Nest List",
-      text: "Help me choose a Philadelphia rental.",
+      text: "Help me choose a Philadelphia-area rental.",
       url: window.location.href,
     };
     try {
@@ -930,8 +990,8 @@ export default function ApartmentBoard() {
 
       <section className="intro-band">
         <div>
-          <p className="eyebrow">Philadelphia rental hunt</p>
-          <h1>Philadelphia rentals, ranked for real life.</h1>
+          <p className="eyebrow">Philadelphia-area rental hunt</p>
+          <h1>Philadelphia-area rentals, ranked for real life.</h1>
           <p className="intro-copy">
             Buildings, apartments, and rowhomes ranked for a solo renter, with
             live-market pricing and votes from people whose taste you trust.
