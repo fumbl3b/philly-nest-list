@@ -86,7 +86,7 @@ export async function POST(request) {
 
   if (!apartmentIds.has(apartmentId) || clientId.length < 8 || !voterName) {
     return NextResponse.json(
-      { error: "A valid building and voter name are required." },
+      { error: "A valid rental and voter name are required." },
       { status: 400 }
     );
   }

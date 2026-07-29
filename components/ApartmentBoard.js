@@ -33,11 +33,23 @@ const emptyFilters = {
   query: "",
   maxRent: 3000,
   layout: "All",
+  propertyType: "All",
   neighborhood: "All",
   availableNow: false,
   laundry: false,
   parking: false,
 };
+
+function propertyType(apartment) {
+  return apartment.propertyType || "Managed building";
+}
+
+function propertyTypeFilterValue(apartment) {
+  const type = propertyType(apartment);
+  return type === "House" || type === "Townhouse"
+    ? "House / townhouse"
+    : type;
+}
 
 function currency(value) {
   return new Intl.NumberFormat("en-US", {
@@ -45,6 +57,10 @@ function currency(value) {
     currency: "USD",
     maximumFractionDigits: 0,
   }).format(value);
+}
+
+function squareFeet(value) {
+  return value ? `${value} sq ft` : "Size not listed";
 }
 
 function getClientId() {
@@ -90,11 +106,11 @@ function LoginScreen({ onAuthenticated }) {
           <span>Philly Nest List</span>
         </div>
         <div className="login-copy">
-          <span className="eyebrow">Private apartment shortlist</span>
+          <span className="eyebrow">Private rental shortlist</span>
           <h1>A better way to pick the next place.</h1>
           <p>
             Enter the shared password to browse, rank, and vote on Philadelphia
-            apartments.
+            rentals.
           </p>
         </div>
         <form className="login-form" onSubmit={submit}>
@@ -149,7 +165,7 @@ function VoteButton({ state, active, loading, onClick }) {
       className={`vote-button ${active ? "active" : ""}`}
       onClick={onClick}
       disabled={loading}
-      title="Vote for this building"
+      title="Vote for this rental"
     >
       {loading ? (
         <LoaderCircle className="spin" size={17} />
@@ -186,7 +202,9 @@ function ApartmentCard({
       <div className="card-body">
         <div className="card-title-row">
           <div>
-            <p className="neighborhood">{apartment.neighborhood}</p>
+            <p className="neighborhood">
+              {apartment.neighborhood} / {propertyType(apartment)}
+            </p>
             <h3>{apartment.name}</h3>
           </div>
           <ScoreRing score={apartment.score} />
@@ -197,7 +215,7 @@ function ApartmentCard({
           <i />
           <span>{apartment.layout}</span>
           <i />
-          <span>{apartment.sqft} sq ft</span>
+          <span>{squareFeet(apartment.sqft)}</span>
         </div>
         <p className="availability">
           <span className={apartment.availableNow ? "live" : ""} />
@@ -345,7 +363,7 @@ function ApartmentMap({
         ref={containerRef}
         className="apartment-map"
         role="region"
-        aria-label={`Map showing ${items.length} Philadelphia apartment buildings`}
+        aria-label={`Map showing ${items.length} Philadelphia rentals`}
       />
       {!ready && (
         <div className="map-loading">
@@ -355,8 +373,8 @@ function ApartmentMap({
       <button
         className="map-fit-button"
         onClick={fitVisible}
-        title="Fit visible buildings"
-        aria-label="Fit visible buildings"
+        title="Fit visible rentals"
+        aria-label="Fit visible rentals"
       >
         <MapPin size={17} />
       </button>
@@ -369,7 +387,9 @@ function ApartmentMap({
           <div className="map-panel-body">
             <div className="map-panel-title">
               <div>
-                <p className="neighborhood">{active.neighborhood}</p>
+                <p className="neighborhood">
+                  {active.neighborhood} / {propertyType(active)}
+                </p>
                 <h3>{active.name}</h3>
               </div>
               <ScoreRing score={active.score} />
@@ -408,6 +428,7 @@ function ApartmentMap({
 function FilterPanel({ filters, setFilters, neighborhoods, onClose }) {
   const activeCount = [
     filters.layout !== "All",
+    filters.propertyType !== "All",
     filters.neighborhood !== "All",
     filters.maxRent < 3000,
     filters.availableNow,
@@ -450,15 +471,38 @@ function FilterPanel({ filters, setFilters, neighborhoods, onClose }) {
       <div className="filter-section">
         <label>Layout</label>
         <div className="segmented">
-          {["All", "Studio", "1 bedroom"].map((layout) => (
+          {["All", "Studio", "1 bedroom", "2+ bedrooms"].map((layout) => (
             <button
               key={layout}
               className={filters.layout === layout ? "active" : ""}
               onClick={() => setFilters({ ...filters, layout })}
             >
-              {layout === "1 bedroom" ? "1 bed" : layout}
+              {layout === "1 bedroom"
+                ? "1 bed"
+                : layout === "2+ bedrooms"
+                ? "2+ bed"
+                : layout}
             </button>
           ))}
+        </div>
+      </div>
+
+      <div className="filter-section">
+        <label htmlFor="property-type">Property type</label>
+        <div className="select-wrap">
+          <select
+            id="property-type"
+            value={filters.propertyType}
+            onChange={(event) =>
+              setFilters({ ...filters, propertyType: event.target.value })
+            }
+          >
+            <option>All</option>
+            <option>Managed building</option>
+            <option>Apartment</option>
+            <option>House / townhouse</option>
+          </select>
+          <ChevronDown size={16} />
         </div>
       </div>
 
@@ -538,7 +582,9 @@ function DetailDrawer({ apartment, vote, onClose, onVote, voting, hasVoted }) {
           <span className="image-credit">{apartment.imageCredit}</span>
         </div>
         <div className="drawer-content">
-          <p className="neighborhood">{apartment.neighborhood}</p>
+          <p className="neighborhood">
+            {apartment.neighborhood} / {propertyType(apartment)}
+          </p>
           <div className="drawer-title">
             <h2>{apartment.name}</h2>
             <ScoreRing score={apartment.score} />
@@ -552,7 +598,7 @@ function DetailDrawer({ apartment, vote, onClose, onVote, voting, hasVoted }) {
           </div>
           <div className="facts-row">
             <span>{apartment.layout}</span>
-            <span>{apartment.sqft} sq ft</span>
+            <span>{squareFeet(apartment.sqft)}</span>
             <span>{apartment.available}</span>
           </div>
           <p className="drawer-blurb">{apartment.blurb}</p>
@@ -664,7 +710,7 @@ function NameDialog({ onSave, onClose }) {
           <Users size={22} />
         </span>
         <h2>Who is voting?</h2>
-        <p>Your first name will appear beside buildings you vote for.</p>
+        <p>Your first name will appear beside rentals you vote for.</p>
         <label htmlFor="voter-name">First name</label>
         <input
           id="voter-name"
@@ -727,15 +773,27 @@ export default function ApartmentBoard() {
     const filtered = apartments.filter((apartment) => {
       if (
         query &&
-        !`${apartment.name} ${apartment.neighborhood} ${apartment.tags.join(
-          " "
-        )}`
+        !`${apartment.name} ${apartment.address} ${apartment.neighborhood} ${propertyType(
+          apartment
+        )} ${apartment.tags.join(" ")}`
           .toLowerCase()
           .includes(query)
       )
         return false;
       if (apartment.rent > filters.maxRent) return false;
-      if (filters.layout !== "All" && apartment.layout !== filters.layout)
+      if (filters.layout === "2+ bedrooms") {
+        if (!["2 bedrooms", "3 bedrooms"].includes(apartment.layout))
+          return false;
+      } else if (
+        filters.layout !== "All" &&
+        apartment.layout !== filters.layout
+      ) {
+        return false;
+      }
+      if (
+        filters.propertyType !== "All" &&
+        propertyTypeFilterValue(apartment) !== filters.propertyType
+      )
         return false;
       if (
         filters.neighborhood !== "All" &&
@@ -820,7 +878,7 @@ export default function ApartmentBoard() {
   async function share() {
     const shareData = {
       title: "Philly Nest List",
-      text: "Help me choose a Philadelphia apartment.",
+      text: "Help me choose a Philadelphia rental.",
       url: window.location.href,
     };
     try {
@@ -872,17 +930,17 @@ export default function ApartmentBoard() {
 
       <section className="intro-band">
         <div>
-          <p className="eyebrow">Philadelphia apartment hunt</p>
-          <h1>Philadelphia apartments, ranked for real life.</h1>
+          <p className="eyebrow">Philadelphia rental hunt</p>
+          <h1>Philadelphia rentals, ranked for real life.</h1>
           <p className="intro-copy">
-            Ranked for a solo renter, with live-market pricing, practical
-            filters, and votes from people whose taste you trust.
+            Buildings, apartments, and rowhomes ranked for a solo renter, with
+            live-market pricing and votes from people whose taste you trust.
           </p>
         </div>
         <div className="intro-stats">
           <div>
             <strong>{apartments.length}</strong>
-            <span>buildings</span>
+            <span>rentals</span>
           </div>
           <div>
             <strong>{currency(Math.min(...apartments.map((a) => a.rent)))}</strong>
@@ -908,7 +966,7 @@ export default function ApartmentBoard() {
             onChange={(event) =>
               setFilters({ ...filters, query: event.target.value })
             }
-            placeholder="Search building, neighborhood, or amenity"
+            placeholder="Search address, neighborhood, or amenity"
           />
         </div>
         <button
@@ -1005,7 +1063,7 @@ export default function ApartmentBoard() {
           ) : (
             <div className="empty-results">
               <Filter size={26} />
-              <h2>No buildings match those filters.</h2>
+              <h2>No rentals match those filters.</h2>
               <p>Try widening the budget or clearing one of the must-haves.</p>
               <button
                 className="clear-button"

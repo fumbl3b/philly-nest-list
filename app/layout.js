@@ -3,7 +3,8 @@ import "leaflet/dist/leaflet.css";
 
 export const metadata = {
   title: "Philly Nest List",
-  description: "A private, collaborative shortlist of Philadelphia apartments.",
+  description:
+    "A private, collaborative shortlist of Philadelphia apartments and houses.",
 };
 
 export default function RootLayout({ children }) {
