@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Building2,
@@ -16,8 +16,8 @@ import {
   List,
   LoaderCircle,
   LogOut,
+  Map as MapIcon,
   MapPin,
-  Menu,
   Search,
   Share2,
   SlidersHorizontal,
@@ -221,6 +221,187 @@ function ApartmentCard({
         </div>
       </div>
     </article>
+  );
+}
+
+function ApartmentMap({
+  items,
+  votes,
+  myVotes,
+  votingId,
+  onOpen,
+  onVote,
+}) {
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const leafletRef = useRef(null);
+  const markerLayerRef = useRef(null);
+  const markersRef = useRef(new Map());
+  const [ready, setReady] = useState(false);
+  const [activeId, setActiveId] = useState(items[0]?.id || "");
+  const itemKey = items.map((item) => item.id).join("|");
+  const active = items.find((item) => item.id === activeId) || items[0];
+  const activeRank = Math.max(
+    1,
+    items.findIndex((item) => item.id === active?.id) + 1
+  );
+
+  function fitVisible() {
+    if (!mapRef.current || !leafletRef.current || !items.length) return;
+    const bounds = leafletRef.current.latLngBounds(
+      items.map((item) => [item.lat, item.lng])
+    );
+    mapRef.current.fitBounds(bounds, {
+      paddingTopLeft: [48, 48],
+      paddingBottomRight: [48, 190],
+      maxZoom: 14,
+      animate: true,
+    });
+  }
+
+  useEffect(() => {
+    if (!items.some((item) => item.id === activeId)) {
+      setActiveId(items[0]?.id || "");
+    }
+  }, [activeId, itemKey, items]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    import("leaflet").then((module) => {
+      if (cancelled || !containerRef.current || mapRef.current) return;
+      const L = module.default;
+      leafletRef.current = L;
+      const map = L.map(containerRef.current, {
+        center: [39.958, -75.163],
+        zoom: 13,
+        zoomControl: true,
+        scrollWheelZoom: true,
+      });
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19,
+      }).addTo(map);
+      map.attributionControl.setPrefix(false);
+      markerLayerRef.current = L.layerGroup().addTo(map);
+      mapRef.current = map;
+      window.setTimeout(() => map.invalidateSize(), 0);
+      setReady(true);
+    });
+
+    return () => {
+      cancelled = true;
+      if (mapRef.current) mapRef.current.remove();
+      mapRef.current = null;
+      leafletRef.current = null;
+      markerLayerRef.current = null;
+      markersRef.current.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    const layer = markerLayerRef.current;
+    if (!ready || !L || !map || !layer) return;
+
+    layer.clearLayers();
+    markersRef.current.clear();
+    items.forEach((item, index) => {
+      const marker = L.marker([item.lat, item.lng], {
+        icon: L.divIcon({
+          className: "apartment-map-marker-shell",
+          html: `<div class="apartment-map-marker"><span>#${
+            index + 1
+          }</span><strong>${currency(item.rent)}</strong></div>`,
+          iconSize: [92, 36],
+          iconAnchor: [46, 36],
+        }),
+        keyboard: true,
+        title: `${item.name}, ${currency(item.rent)} per month`,
+      }).addTo(layer);
+      marker.on("click", () => {
+        setActiveId(item.id);
+        map.panTo([item.lat, item.lng], { animate: true });
+      });
+      markersRef.current.set(item.id, marker);
+    });
+
+    fitVisible();
+  }, [itemKey, ready]);
+
+  useEffect(() => {
+    markersRef.current.forEach((marker, id) => {
+      marker
+        .getElement()
+        ?.classList.toggle("selected", id === active?.id);
+    });
+  }, [active?.id, itemKey, ready]);
+
+  return (
+    <div className="apartment-map-shell">
+      <div
+        ref={containerRef}
+        className="apartment-map"
+        role="region"
+        aria-label={`Map showing ${items.length} Philadelphia apartment buildings`}
+      />
+      {!ready && (
+        <div className="map-loading">
+          <LoaderCircle className="spin" size={22} />
+        </div>
+      )}
+      <button
+        className="map-fit-button"
+        onClick={fitVisible}
+        title="Fit visible buildings"
+        aria-label="Fit visible buildings"
+      >
+        <MapPin size={17} />
+      </button>
+      {active && (
+        <article className="map-property-panel">
+          <button className="map-panel-image" onClick={() => onOpen(active)}>
+            <img src={active.image} alt={`${active.name} property`} />
+            <span className="rank-badge">#{activeRank}</span>
+          </button>
+          <div className="map-panel-body">
+            <div className="map-panel-title">
+              <div>
+                <p className="neighborhood">{active.neighborhood}</p>
+                <h3>{active.name}</h3>
+              </div>
+              <ScoreRing score={active.score} />
+            </div>
+            <div className="rent-row">
+              <strong>{currency(active.rent)}</strong>
+              <span>/mo</span>
+              <i />
+              <span>{active.layout}</span>
+            </div>
+            <p className="availability">
+              <span className={active.availableNow ? "live" : ""} />
+              {active.available}
+            </p>
+            <div className="map-panel-actions">
+              <button
+                className="details-button"
+                onClick={() => onOpen(active)}
+              >
+                View details <ChevronRight size={16} />
+              </button>
+              <VoteButton
+                state={votes[active.id]}
+                active={myVotes.includes(active.id)}
+                loading={votingId === active.id}
+                onClick={() => onVote(active)}
+              />
+            </div>
+          </div>
+        </article>
+      )}
+    </div>
   );
 }
 
@@ -692,7 +873,7 @@ export default function ApartmentBoard() {
       <section className="intro-band">
         <div>
           <p className="eyebrow">Philadelphia apartment hunt</p>
-          <h1>Ten places worth a closer look.</h1>
+          <h1>Philadelphia apartments, ranked for real life.</h1>
           <p className="intro-copy">
             Ranked for a solo renter, with live-market pricing, practical
             filters, and votes from people whose taste you trust.
@@ -763,6 +944,13 @@ export default function ApartmentBoard() {
           >
             <List size={18} />
           </button>
+          <button
+            className={view === "map" ? "active" : ""}
+            onClick={() => setView("map")}
+            title="Map view"
+          >
+            <MapIcon size={18} />
+          </button>
         </div>
       </section>
 
@@ -790,7 +978,16 @@ export default function ApartmentBoard() {
             <span>Availability checked Jul 29</span>
           </div>
 
-          {results.length ? (
+          {results.length && view === "map" ? (
+            <ApartmentMap
+              items={results}
+              votes={votes}
+              myVotes={myVotes}
+              votingId={votingId}
+              onVote={castVote}
+              onOpen={setSelected}
+            />
+          ) : results.length ? (
             <div className={`card-grid ${view === "list" ? "list-view" : ""}`}>
               {results.map((apartment, index) => (
                 <ApartmentCard

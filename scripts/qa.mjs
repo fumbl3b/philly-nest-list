@@ -1,6 +1,9 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 
+const baseUrl = process.env.BASE_URL || "http://localhost:3107";
+const password = process.env.APP_PASSWORD || "harry";
+
 const browser = await chromium.launch({
   headless: true,
   executablePath:
@@ -18,7 +21,7 @@ page.on("console", (message) => {
 });
 
 try {
-  await page.goto("http://localhost:3107", {
+  await page.goto(baseUrl, {
     waitUntil: "domcontentloaded",
   });
 
@@ -34,13 +37,13 @@ try {
   await page.getByRole("button", { name: "Open the shortlist" }).click();
   await page.getByText("That password does not match.").waitFor();
 
-  await page.getByLabel("Shared password").fill("Fairmount!26");
+  await page.getByLabel("Shared password").fill(password);
   await page.getByRole("button", { name: "Open the shortlist" }).click();
   await page.getByRole("heading", {
-    name: "Ten places worth a closer look.",
+    name: "Philadelphia apartments, ranked for real life.",
   }).waitFor();
 
-  assert.equal(await page.locator(".apartment-card").count(), 10);
+  assert.equal(await page.locator(".apartment-card").count(), 17);
   await page.screenshot({
     path: "/tmp/philly-nest-desktop.png",
     fullPage: true,
@@ -57,7 +60,7 @@ try {
   await page.locator("#neighborhood").selectOption("Midtown Village");
   assert.equal(await page.locator(".apartment-card").count(), 1);
   await page.getByRole("button", { name: "Clear filters" }).click();
-  assert.equal(await page.locator(".apartment-card").count(), 10);
+  assert.equal(await page.locator(".apartment-card").count(), 17);
 
   await page
     .locator(".apartment-card")
@@ -75,20 +78,59 @@ try {
   await page.getByText("Voted for Glassworks").waitFor();
   await page.getByRole("button", { name: "Voted cool" }).click();
   await page.getByText("Vote removed").waitFor();
+  await page.locator(".detail-drawer .floating").click();
+
+  await page.getByTitle("Map view").click();
+  await page.locator(".apartment-map").waitFor();
+  await page.locator(".leaflet-marker-icon").first().waitFor();
+  await page.locator(".leaflet-tile-loaded").first().waitFor({
+    timeout: 15_000,
+  });
+  assert.equal(await page.locator(".leaflet-marker-icon").count(), 17);
+  await page
+    .locator('.leaflet-marker-icon[title^="One City"]')
+    .click();
+  await page
+    .locator(".map-property-panel")
+    .getByRole("heading", { name: "One City" })
+    .waitFor();
+  await page.locator(".apartment-map-shell").scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: "/tmp/philly-nest-map-desktop.png",
+    fullPage: false,
+  });
+  await page
+    .locator(".map-property-panel")
+    .getByRole("button", { name: "View details" })
+    .click();
+  await page
+    .locator(".detail-drawer")
+    .getByRole("heading", { name: "One City" })
+    .waitFor();
+  await page.locator(".detail-drawer .floating").click();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("heading", {
-    name: "Ten places worth a closer look.",
+    name: "Philadelphia apartments, ranked for real life.",
   }).waitFor();
   await page.screenshot({
     path: "/tmp/philly-nest-mobile.png",
-    fullPage: true,
+    fullPage: false,
   });
   await page.getByRole("button", { name: "Filters" }).click();
   await page.getByRole("heading", { name: "Filters" }).waitFor();
   await page.screenshot({
     path: "/tmp/philly-nest-mobile-filters.png",
+    fullPage: false,
+  });
+  await page.locator(".filter-panel .panel-heading .icon-button").click();
+  await page.getByTitle("Map view").click();
+  await page.locator(".leaflet-marker-icon").first().waitFor();
+  assert.equal(await page.locator(".leaflet-marker-icon").count(), 17);
+  await page.locator(".apartment-map-shell").scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: "/tmp/philly-nest-map-mobile.png",
     fullPage: false,
   });
 
